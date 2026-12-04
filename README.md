@@ -1,5 +1,7 @@
 # Domain & Company Intel MCP — by Datakoot
 
+[![datakoot/domain-intel-mcp MCP server](https://glama.ai/mcp/servers/datakoot/domain-intel-mcp/badges/score.svg)](https://glama.ai/mcp/servers/datakoot/domain-intel-mcp)
+
 Domain and company intelligence for AI agents. Give an agent a domain or email address and it can vet the company, qualify the lead, or map the target — all from free public data, no API keys.
 
 ## Tools
