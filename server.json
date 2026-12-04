@@ -3,7 +3,24 @@
   "name": "com.datakoot/domain-dns-whois",
   "title": "Domain & Company Intel MCP",
   "description": "Domain intel for AI agents: RDAP registration, DNS, email deliverability, tech stack.",
-  "version": "2.1.0",
+  "websiteUrl": "https://datakoot.com/domain-company",
+  "icons": [
+    {
+      "src": "https://datakoot.com/apple-touch-icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "180x180"
+      ]
+    },
+    {
+      "src": "https://datakoot.com/favicon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    }
+  ],
+  "version": "2.1.1",
   "repository": {
     "url": "https://github.com/datakoot/domain-intel-mcp",
     "source": "github"
