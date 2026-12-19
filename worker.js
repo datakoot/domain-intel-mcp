@@ -406,7 +406,7 @@ const CORS = {
 
 const POLAR_ORG_ID = "7f455043-0b15-4a1c-b7a0-9c06c9f3b95e";
 const UPGRADE_URL = "https://buy.polar.sh/polar_cl_Q9y3qLrNbtsssN3w5m8SK56oNcruwrmxLEPnd34oAZf";
-async function validatePolarKey(key){ if(!key) return {tier:"free"}; if(!/^[A-Za-z0-9][A-Za-z0-9-]{5,120}$/.test(key)) return {tier:"free",key_status:"malformed"}; const cache=caches.default; const ck=new Request("https://polar-validate.datakoot.internal/"+encodeURIComponent(key)); const hit=await cache.match(ck); if(hit){try{return await hit.json();}catch(e){}} let result={tier:"free",key_status:"invalid"}; let __sure=false; try{ const r=await fetch("https://api.polar.sh/v1/customer-portal/license-keys/validate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:key,organization_id:POLAR_ORG_ID})}); __sure=r.ok||r.status===400||r.status===404||r.status===422; if(r.ok){const d=await r.json(); const active=d.status==="granted"&&(!d.expires_at||new Date(d.expires_at).getTime()>Date.now()); result=active?{tier:"pro",key_status:"granted"}:{tier:"free",key_status:d.status||"inactive"};}}catch(e){} if(__sure){const store=new Response(JSON.stringify(result),{headers:{"Cache-Control":"s-maxage=300"}}); await cache.put(ck,store);} return result; }
+async function validatePolarKey(key){ if(!key) return {tier:"free"}; if(!/^[A-Za-z0-9][A-Za-z0-9-]{5,120}$/.test(key)) return {tier:"free",key_status:"malformed"}; const cache=caches.default; const ck=new Request("https://polar-validate.datakoot.internal/"+encodeURIComponent(key)); const hit=await cache.match(ck); if(hit){try{return await hit.json();}catch(e){}} let result={tier:"free",key_status:"invalid"}; let __sure=false; try{ const r=await fetch("https://api.polar.sh/v1/customer-portal/license-keys/validate",{method:"POST",headers:{"Content-Type":"application/json","Polar-Version":"2026-10"},body:JSON.stringify({key:key,organization_id:POLAR_ORG_ID})}); __sure=r.ok||r.status===400||r.status===404||r.status===422; if(r.ok){const d=await r.json(); const active=d.status==="granted"&&(!d.expires_at||new Date(d.expires_at).getTime()>Date.now()); result=active?{tier:"pro",key_status:"granted"}:{tier:"free",key_status:d.status||"inactive"};}}catch(e){} if(__sure){const store=new Response(JSON.stringify(result),{headers:{"Cache-Control":"s-maxage=300"}}); await cache.put(ck,store);} return result; }
 function dkCapNote(out) {
   let before = null;
   try { before = JSON.parse(JSON.stringify(out)); } catch (e) {}
@@ -577,7 +577,7 @@ async function dkGate(request, env) {
     if (!pro) {
       try {
         var __dkSure = false; const vr = await fetch("https://api.polar.sh/v1/customer-portal/license-keys/validate", {
-          method: "POST", headers: { "Content-Type": "application/json" },
+          method: "POST", headers: { "Content-Type": "application/json", "Polar-Version": "2026-10" },
           body: JSON.stringify({ key: key, organization_id: DK_POLAR_ORG }),
         }); __dkSure = vr.ok || vr.status === 400 || vr.status === 404 || vr.status === 422;
         if (vr.ok) { const _pd = await vr.json().catch(() => null); pro = !!(_pd && (!("status" in _pd) || _pd.status === "granted")); if (pro && env.RL) { try { await env.RL.put("pk:" + (await dkSha96("dk1:" + key)), "1", { expirationTtl: 3600 }); } catch (e) {} } }
