@@ -108,10 +108,7 @@ async function doh(name, type) {
 
 async function domainIntel(args) {
   const domain = cleanDomain(args.domain);
-  const res = await fetch("https://rdap.org/domain/" + encodeURIComponent(domain), { cf: { cacheTtl: 86400, cacheEverything: true },
-    headers: { Accept: "application/rdap+json", "User-Agent": "datakoot-domain-intel-mcp" },
-    redirect: "follow",
-  });
+  const res = await __dkRdapFetch(domain);
   if (res.status === 404) return { domain: domain, found: false, note: "No RDAP record found. Domain may be unregistered or use a TLD without RDAP." };
   if (!res.ok) throw new UserError("RDAP lookup failed (HTTP " + res.status + ")");
   const d = await res.json();
@@ -869,12 +866,12 @@ function __dkUpstream(n, a) {
     case "weather_forecast": case "weather_current": case "weather_alerts": return ["US National Weather Service (api.weather.gov)"];
     case "earthquakes": return ["USGS Earthquake Hazards Program"];
     case "elevation": return ["USGS Elevation Point Query Service (3DEP)"];
-    case "domain_intel": return ["RDAP (via rdap.org bootstrap)"];
+    case "domain_intel": return ["RDAP (registry servers via the IANA bootstrap; rdap.org as backup)"];
     case "dns_lookup": return ["Cloudflare DNS over HTTPS"];
     case "email_deliverability": return ["DNS records (via Cloudflare DNS over HTTPS)"];
     case "tech_stack": return ["The target website itself"];
     case "subdomains": return ["Certificate Transparency logs (crt.sh, Cert Spotter)"];
-    case "domain_report": return ["RDAP (via rdap.org bootstrap)", "Cloudflare DNS over HTTPS", "The target website itself"];
+    case "domain_report": return ["RDAP (registry servers via the IANA bootstrap; rdap.org as backup)", "Cloudflare DNS over HTTPS", "The target website itself"];
     case "search_documents": case "document": case "recent_documents": case "executive_orders": case "agencies": return ["Federal Register API (federalregister.gov)"];
     case "address_report": case "token_info": case "token_balance": case "gas_now": case "tx_status": return ["Base mainnet public JSON-RPC"];
   }
@@ -936,4 +933,25 @@ async function __dkProvenance(request, run) {
 
 export default Object.assign({}, __dkInner, { fetch: (request, env, ctx) => __dkProvenance(request, (r) => __dkWrappedFetch(__dkKeyShim(r), env, ctx)) });
 
-
+// RDAP: ask the registry directly (IANA bootstrap) instead of rdap.org, which rate-limits shared egress; rdap.org stays as backup.
+let __dkRdapBoot = null, __dkRdapBootAt = 0;
+async function __dkRdapBase(domain) {
+  const tld = domain.split(".").pop().toLowerCase();
+  if (!__dkRdapBoot || Date.now() - __dkRdapBootAt > 6 * 3600 * 1000) {
+    try {
+      const r = await fetch("https://data.iana.org/rdap/dns.json", { cf: { cacheTtl: 86400, cacheEverything: true } });
+      if (r.ok) { const j = await r.json(); const m = {}; for (const s of j.services || []) { const urls = s[1] || []; const u = urls.find(function (x) { return x.startsWith("https://"); }) || urls[0]; if (u) for (const t of s[0]) m[t.toLowerCase()] = u.endsWith("/") ? u : u + "/"; } __dkRdapBoot = m; __dkRdapBootAt = Date.now(); }
+    } catch (e) {}
+  }
+  return __dkRdapBoot ? __dkRdapBoot[tld] || null : null;
+}
+async function __dkRdapFetch(domain) {
+  const hdr = { Accept: "application/rdap+json", "User-Agent": "datakoot-domain-intel-mcp" };
+  const base = await __dkRdapBase(domain);
+  let res = null;
+  if (base) { try { res = await fetch(base + "domain/" + encodeURIComponent(domain), { cf: { cacheTtl: 86400, cacheEverything: true }, headers: hdr, redirect: "follow" }); } catch (e) { res = null; } }
+  if (!res || res.status === 429 || res.status >= 500) {
+    res = await fetch("https://rdap.org/domain/" + encodeURIComponent(domain), { cf: { cacheTtl: 86400, cacheEverything: true }, headers: hdr, redirect: "follow" });
+  }
+  return res;
+}
